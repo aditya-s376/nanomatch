@@ -1,0 +1,312 @@
+# NanoMatch — Progress Ledger
+
+> The single source of truth for **where the project is**. Every agent session starts by reading
+> §1 and the last two entries of §8, and ends by updating §1, §2 and appending to §8.
+> Rules for editing this file are in `AGENTS.md` → "Ledger protocol".
+
+Status values: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED` (skipping needs a reason in Notes)
+
+---
+
+## 1. Current State  *(overwrite this block every session)*
+
+| Field | Value |
+|---|---|
+| Last updated | 2026-12-03 |
+| Last session | S-008 |
+| Active sub-phase | — |
+| **Next sub-phase** | **P2.1** |
+| Debug build | `build/debug` rebuilt after P1.3 (ASan/UBSan) |
+| Release build | `build/release` configured; P1.3 changes not built in Release |
+| Tests | `ctest --preset debug`: 22/22 passed (19 typed conformance tests) |
+| Blockers | none; `perf` is unavailable on this WSL2 host, recorded as `none`. |
+| Handoff note | P1.3 is complete. Start P2.1 by reading its full spec, acceptance criteria, gotchas and cited decisions, then implement the arena allocator. |
+
+---
+
+## 2. Sub-phase Status Board
+
+| ID | Title | Status | Session | Evidence / Notes |
+|---|---|---|---|---|
+| P0.1 | Environment check | DONE | S-003 | Owner-provided checks: Ubuntu 26.04.1 on WSL2, g++ 15.2.0, CMake 4.2.3, Python 3.14.4, Valgrind 3.26.0; repo in `/home`; perf executable unavailable (`none`). |
+| P0.2 | Repository scaffold (CMake, presets, smoke test) | DONE | S-004 | Debug build/test passed 1/1; Release benchmark printed `BM_Version`; Debug executable printed `nanomatch 0.1.0`. |
+| P0.3 | CI workflow | DONE | S-005 | PyYAML parsed `.github/workflows/ci.yml` successfully; remote GitHub Actions run awaits push. |
+| P1.1 | Core types, concept, checksum, replay helper | DONE | S-006 | Debug build passed; smoke, checksum known-vector and replay event tests passed (3/3). |
+| P1.2 | BaselineOrderBook | DONE | S-007 | Debug build succeeded; temporary crossing-buy test confirms a trade executes at the resting ask price (4/4 tests passed). |
+| P1.3 | Conformance test suite | DONE | S-008 | 19 typed tests run on BaselineOrderBook; all 22 debug tests passed under ASan/UBSan. |
+| P2.1 | ArenaAllocator | TODO | | |
+| P2.2 | ArenaArray | TODO | | |
+| P3.1 | FastOrderBook structs + level lifecycle | TODO | | |
+| P3.2 | submit(): match then rest | TODO | | |
+| P3.3 | cancel(), queries, clear() | TODO | | |
+| P3.4 | Conformance + fast-only + differential tests ★ | TODO | | |
+| P4.1 | Dataset fixtures + oracle test ★ | TODO | | |
+| P4.2 | MappedFile + CsvEventParser | TODO | | |
+| P5.1 | Google Benchmark microbenchmarks | TODO | | |
+| P5.2 | Throughput + latency harness | TODO | | |
+| P5.3 | Run script + recorded results | TODO | | |
+| P6.1 | SPSC ring buffer (+ TSan) | TODO | | |
+| P6.2 | Ring buffer benchmark | TODO | | |
+| P6.3 | Three-thread pipeline + CLI | TODO | | |
+| P7.1 | Cache profiling | TODO | | |
+| P7.2 | README | TODO | | |
+| P7.3 | Interview notes + resume check | TODO | | |
+| R1 | Flat order index (no unordered_map) | TODO (post-deadline) | | |
+| R2 | Bitmap level linking | TODO (post-deadline) | | |
+| R3 | Level compaction | TODO (post-deadline) | | |
+| R4 | SPSC tuning + pinning | TODO (post-deadline) | | |
+| R5 | Huge pages / mlock | TODO (post-deadline) | | |
+| R6 | ITCH 5.0 parser | TODO (post-deadline) | | |
+| R7 | Modify / STP / multi-symbol | TODO (post-deadline) | | |
+| R8 | Native-Linux perf run + resume rewrite | TODO (post-deadline) | | |
+
+---
+
+## 3. Environment Facts  *(filled in P0.1; update if the machine changes)*
+
+| Fact | Value |
+|---|---|
+| Host | Windows + WSL2, Intel Core i5-13420H; 12 logical CPUs reported |
+| WSL kernel (`uname -r`) | 6.18.58.1-microsoft-standard-WSL2 |
+| Distro | Ubuntu 26.04.1 LTS |
+| Repo path (must be under `~`, not `/mnt/c`) | `~/nanomatch` (owner terminal prompt) |
+| g++ version | 15.2.0 |
+| cmake version | 4.2.3 |
+| python3 version | 3.14.4 |
+| `nproc` | 12 |
+| L1d / L2 / L3 (lscpu) | 288 KiB (6 instances) / 7.5 MiB (6 instances) / 12 MiB (1 instance) |
+| perf outcome (`full` / `software-only` / `none`) | `none` (perf executable not installed; hardware counters not tested) |
+| valgrind version | 3.26.0 |
+| CPU frequency pinning possible? | No (WSL2: cpupower unavailable). Mitigation: plugged in + Windows "Best performance" + medians |
+| GitHub FetchContent works? | Yes; debug and release configure/build downloaded GoogleTest and Google Benchmark successfully |
+
+---
+
+## 4. Benchmark Results  *(append-only; measured numbers ONLY; Release build only)*
+
+Conditions column: power state, Windows power mode, repetitions, anything unusual.
+
+### 4a. Microbenchmarks (Google Benchmark, ns per op, median of repetitions)
+| Date | Session | Benchmark | Baseline ns/op | Fast ns/op | Speedup | Conditions |
+|---|---|---|---|---|---|---|
+
+### 4b. Throughput (bench_throughput, events/sec, median of runs)
+| Date | Session | Dataset | Baseline ev/s | Fast ev/s | Speedup | Checksum OK? | Conditions |
+|---|---|---|---|---|---|---|---|
+
+### 4c. Latency (bench_throughput --latency, ns, includes timer overhead)
+| Date | Session | Dataset | Engine | p50 | p90 | p99 | p99.9 | max | timer overhead |
+|---|---|---|---|---|---|---|---|---|---|
+
+### 4d. Concurrency
+| Date | Session | Benchmark | Result | Conditions |
+|---|---|---|---|---|
+
+### 4e. Cache profile
+| Date | Session | Tool (perf / cachegrind) | Dataset | Engine | D1 miss rate | LL miss rate | Notes |
+|---|---|---|---|---|---|---|---|
+
+---
+
+## 5. Resume Claims Tracker  *(finalised in P7.3)*
+
+Original bullets (April–June 2026 resume):
+
+| # | Claim on resume | Status (TRUE / PARTLY / FALSE / UNVERIFIED) | Evidence / what is actually true | Fix (code or wording) |
+|---|---|---|---|---|
+| C1 | Limit order book matching engine in C++20 | UNVERIFIED | | |
+| C2 | Order-insertion latency ~2× better: 84 ns `std::map` baseline → sub-40 ns | UNVERIFIED (old machine; re-measure) | | |
+| C3 | Zero-allocation hot path | FALSE for now (`unordered_map` index allocates per insert, D-7) | | R1, or reword |
+| C4 | Lock-free hot path | UNVERIFIED (the engine is single-threaded; lock-free applies to the SPSC pipeline) | | Reword precisely |
+| C5 | 64-byte cache-aligned arena allocator eliminating heap/syscall overhead | UNVERIFIED | | |
+| C6 | Lock-free SPSC ring buffer with std::atomic memory ordering | UNVERIFIED | | |
+| C7 | Deterministic O(1) insert/cancel/match | PARTLY (new-level insert scans to a neighbour, D-6; match is O(fills)) | | R2, or reword |
+| C8 | Hybrid flat-array + intrusive linked-list book, pointer-mapped tombstone deletion | UNVERIFIED | | |
+| C9 | Reduced L1 cache misses under load | UNVERIFIED (needs P7.1 numbers) | | |
+| C10 | Benchmarked vs STL baseline with Google Benchmark | UNVERIFIED | | |
+
+---
+
+## 6. Deviations From Plan  *(append-only; every deviation also gets a DECISIONS.md entry if it is a design change)*
+
+| Date | Session | Sub-phase | What changed vs MASTER_PLAN | Why | DECISIONS ref |
+|---|---|---|---|---|---|
+
+---
+
+## 7. Known Issues / Tech Debt  *(living list; remove when fixed, noting the session)*
+
+| ID | Description | Severity | Found in | Planned fix |
+|---|---|---|---|---|
+| K1 | Order index is `std::unordered_map` → allocates on the hot path | medium | design (D-7) | R1 |
+| K2 | New price level insert scans the flat array to the nearest active neighbour → O(distance) | low | design (D-6) | R2 |
+| K3 | No compaction: a level that never empties can hit LEVEL_CAPACITY (→ `LevelFull`) | low (generator keeps max slots < 1000) | design (D-13) | R3 |
+
+---
+
+## 8. Session Log  *(append-only, newest at the bottom; never edit old entries)*
+
+Copy this template for every session:
+
+```markdown
+### S-NNN — YYYY-MM-DD HH:MM — <agent/model, e.g. "Copilot (GPT-x) agent mode">
+- **Sub-phases:** P?.? (DONE), P?.? (IN_PROGRESS → reason)
+- **Did:** 3–6 bullets of what was actually done
+- **Files touched:** list
+- **Verification run:** exact commands + one-line result each (e.g. `ctest --preset debug` → 41/41 passed)
+- **Numbers measured:** none / see §4 row(s) added
+- **Deviations / decisions:** none / D-NN added
+- **Problems hit:** what broke and how it was fixed (helps the next agent)
+- **Open issues:** anything left unfinished, with file:line if possible
+- **Suggested commit message:** `feat(core): ...`   ← the human commits
+- **Next step:** the exact sub-phase ID + first concrete action
+```
+
+### S-000 — 2026-12-03 — Claude (planning session, no code)
+- **Sub-phases:** none (planning)
+- **Did:** Rebuilt the project plan from the original setup guide, decisions log and resume. Verified the CMake/presets/GoogleTest/Google Benchmark scaffold builds and tests green in the debug, release and tsan presets (GCC 13.3, CMake 3.28). Wrote and verified `scripts/gen_orders.py`: its oracle matched an independent brute-force matcher exactly on 10k- and 30k-event streams.
+- **Files touched:** AGENTS.md, MASTER_PLAN.md, PROGRESS_LEDGER.md, DECISIONS.md, INTERVIEW_NOTES.md, START_HERE.md, .github/copilot-instructions.md, scripts/gen_orders.py, .gitignore
+- **Verification run:** scaffold `ctest --preset debug` → 1/1 passed; `gen_orders.py --events 10000 --seed 7` → checksum 0x4d44027129025789
+- **Numbers measured:** none (no engine yet)
+- **Deviations / decisions:** D-8 … D-21 added on top of the original D-1 … D-7
+- **Open issues:** none
+- **Suggested commit message:** `chore: add rebuild plan, ledger, decisions and generator`
+- **Next step:** P0.1. The human runs the environment commands and pastes the output to the agent.
+
+### S-001 — 2026-12-03 — Copilot agent
+- **Sub-phases:** P0.1 (BLOCKED → starting-state mismatch)
+- **Did:**
+  - Rechecked the worktree and repository file list.
+  - Found that S-000 reports a verified CMake/presets/test scaffold, but the current tree has no CMake files, `src/`, or `tests/`.
+  - Recorded the mismatch and stopped before running environment checks or changing project files.
+- **Files touched:** PROGRESS_LEDGER.md
+- **Verification run:** `git status --short --branch` → only initial kit files staged as additions; no CMake/build/test scaffold present in the tree.
+- **Numbers measured:** none
+- **Deviations / decisions:** none
+- **Problems hit:** The debug build/test starting baseline required by AGENTS.md cannot run because the reported scaffold is absent.
+- **Open issues:** Human confirmation needed on whether the missing scaffold is intentional or should be restored before P0.1.
+- **Suggested commit message:** `docs: record P0.1 starting-state discrepancy`
+- **Next step:** Confirm/reconcile the missing scaffold against the S-000 log; then resume P0.1 and collect the environment-check output.
+
+### S-002 — 2026-12-03 — Copilot agent
+- **Sub-phases:** P0.1 (BLOCKED → required tools missing)
+- **Did:**
+  - Owner clarified that the current plan-only tree is intentional; the prior scaffold verification was performed on the planning agent's server.
+  - Recorded the owner-provided WSL/tool output in §3.
+  - Confirmed P0.1 cannot be completed yet because g++ and CMake are missing; distro information is also pending.
+- **Files touched:** PROGRESS_LEDGER.md, INTERVIEW_NOTES.md
+- **Verification run:** Owner-provided P0.1 command output → kernel, Python, CPU/thread/cache details received; g++, CMake, perf and Valgrind commands report not installed.
+- **Numbers measured:** none
+- **Deviations / decisions:** none
+- **Problems hit:** The debug build/test baseline cannot run because this checkout intentionally has no build scaffold. Toolchain checks also show g++ and CMake are missing.
+- **Open issues:** Install `build-essential`, `cmake`, `valgrind` and `ninja-build`; provide distro and rerun version/perf/Valgrind checks. `perf` outcome is recorded as `none` because the executable is absent, not because hardware counters were tested.
+- **Suggested commit message:** `docs: record P0.1 environment findings`
+- **Next step:** Complete the required tool installation/checks, fill remaining §3 facts, and mark P0.1 done only when the minimum toolchain requirements are met.
+
+### S-003 — 2026-12-03 — Copilot agent
+- **Sub-phases:** P0.1 (DONE)
+- **Did:**
+  - Recorded the owner-provided tool versions and distro.
+  - Confirmed the repository is under `/home` and therefore on the Linux filesystem.
+  - Recorded `perf` as unavailable (`none`); hardware counter support was not tested.
+- **Clarification:** S-001 updated only the ledger to record the mismatch before stopping; no implementation files were changed.
+- **Files touched:** PROGRESS_LEDGER.md, INTERVIEW_NOTES.md
+- **Verification run:** Owner-provided checks → g++ 15.2.0, CMake 4.2.3, Valgrind 3.26.0, Ubuntu 26.04.1 LTS, `/home/aditya/nanomatch`; `perf` command not found. `git diff --check` → passed.
+- **Numbers measured:** none
+- **Deviations / decisions:** none
+- **Problems hit:** Debug build/tests cannot run because the owner confirmed this checkout intentionally contains only the planning kit; P0.2 creates the scaffold.
+- **Open issues:** GitHub FetchContent connectivity not tested; the scaffold does not exist yet.
+- **Suggested commit message:** `docs: record P0.1 environment results`
+- **Next step:** P0.2 — create the CMake scaffold, presets and smoke test; then run its listed acceptance commands.
+
+### S-004 — 2026-12-03 — Copilot agent
+- **Sub-phases:** P0.2 (DONE)
+- **Did:**
+  - Added the CMake project, four configure/build/test presets, core library and version executable.
+  - Added the GoogleTest smoke test and Google Benchmark version benchmark.
+  - Preserved the existing `.gitignore`, which already contains all P0.2-required patterns.
+  - Confirmed FetchContent downloaded GoogleTest and Google Benchmark successfully.
+- **Files touched:** CMakeLists.txt, CMakePresets.json, src/CMakeLists.txt, src/core/version.h, src/core/version.cpp, src/main.cpp, tests/CMakeLists.txt, tests/test_smoke.cpp, benchmarks/CMakeLists.txt, benchmarks/bench_order_book.cpp, PROGRESS_LEDGER.md, INTERVIEW_NOTES.md
+- **Verification run:**
+  - `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → configure/build succeeded; 1/1 test passed.
+  - `cmake --preset release && cmake --build --preset release -j && ./build/release/benchmarks/bench_order_book` → configure/build succeeded; printed a `BM_Version` row.
+  - `./build/debug/src/nanomatch` → printed `nanomatch 0.1.0`.
+  - `git diff --check` → passed.
+- **Numbers measured:** No project performance metrics; the version benchmark was run only to verify the required benchmark output.
+- **Deviations / decisions:** none
+- **Problems hit:** none
+- **Open issues:** none for P0.2.
+- **Suggested commit message:** `build: add CMake scaffold and smoke test`
+- **Next step:** P0.3 — read its full spec and acceptance criteria, then add the CI workflow.
+
+### S-005 — 2026-12-03 — Copilot agent
+- **Sub-phases:** P0.3 (DONE)
+- **Did:**
+  - Added the GitHub Actions workflow for push and pull-request events.
+  - Configured its matrix for `ci` and `release` presets on Ubuntu 24.04, disabling benchmark targets in the release job.
+  - Updated the P0 interview notes and progress ledger.
+- **Files touched:** .github/workflows/ci.yml, PROGRESS_LEDGER.md, INTERVIEW_NOTES.md
+- **Verification run:**
+  - `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → configure/build succeeded; 1/1 test passed.
+  - `python3 -c "import yaml,sys;yaml.safe_load(open('.github/workflows/ci.yml'))"` → exited 0; YAML parsed successfully.
+  - `git diff --check` → passed.
+- **Numbers measured:** none
+- **Deviations / decisions:** none
+- **Problems hit:** none
+- **Open issues:** GitHub Actions has not run remotely; the workflow will run after the human pushes.
+- **Suggested commit message:** `ci: add GitHub Actions build and test workflow`
+- **Next step:** P1.1 — read its full specification and cited decisions, then implement the core types, concept, checksum and replay helper.
+
+### S-006 — 2026-12-03 — Copilot agent
+- **Sub-phases:** P1.1 (DONE)
+- **Did:**
+  - Added the shared core order/event/result types and the `OrderBookLike` concept.
+  - Added FNV trade checksum, `Trade` equality, and a test-only `TradeRecorder`.
+  - Added the generic event replay helper.
+  - Added a checksum known-vector test and replay routing test using a compile-time concept-checking stub.
+- **Files touched:** src/core/types.h, src/core/book_concept.h, src/core/trade_checksum.h, src/core/replay.h, tests/test_helpers.h, tests/test_smoke.cpp, PROGRESS_LEDGER.md, INTERVIEW_NOTES.md
+- **Verification run:**
+  - Starting baseline `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → 1/1 passed.
+  - After changes, `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → 3/3 passed, including `Checksum.KnownVector`.
+- **Numbers measured:** none
+- **Deviations / decisions:** none
+- **Problems hit:** none
+- **Open issues:** none for P1.1.
+- **Suggested commit message:** `feat(core): add shared order book interfaces and replay`
+- **Next step:** P1.2 — read its full spec and acceptance criteria, then implement the STL `BaselineOrderBook`.
+
+### S-007 — 2026-12-03 — Copilot agent
+- **Sub-phases:** P1.2 (DONE)
+- **Did:**
+  - Implemented the STL `BaselineOrderBook` with ordered price maps, FIFO deques and an id index.
+  - Implemented matching, limit remainder resting, IOC remainder discard, cancel, clear and book queries.
+  - Added the baseline translation unit to `src/CMakeLists.txt`.
+  - Added the temporary crossing-buy test; it will be folded into P1.3's conformance suite.
+- **Files touched:** src/core/baseline_order_book.h, src/core/baseline_order_book.cpp, src/CMakeLists.txt, tests/test_smoke.cpp, PROGRESS_LEDGER.md, INTERVIEW_NOTES.md
+- **Verification run:**
+  - Starting baseline `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → 3/3 passed.
+  - After changes, `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → build succeeded; 4/4 passed, including `BaselineOrderBook.CrossingBuyTradesAtAskPrice`.
+  - `git diff --check` → passed.
+- **Numbers measured:** none
+- **Deviations / decisions:** none
+- **Problems hit:** none
+- **Open issues:** P1.2 source changes were verified in Debug; Release has not been rebuilt after these changes.
+- **Suggested commit message:** `feat(core): implement STL baseline order book`
+- **Next step:** P1.3 — read its complete spec and implement typed conformance tests for both engines.
+
+### S-008 — 2026-12-03 — Copilot agent
+- **Sub-phases:** P1.3 (DONE)
+- **Did:**
+  - Added 19 typed conformance tests for `BaselineOrderBook`, using the `make_book` unique-pointer factory.
+  - Covered book state, price priority, crossing/FIFO, partial fills, market caps/remainders, sweeps, cancels, re-adding levels, rejection invariants and clear/reuse.
+  - Moved the temporary crossing-buy test from `test_smoke.cpp` into the typed suite and registered the suite in CMake.
+- **Files touched:** tests/test_conformance.cpp, tests/CMakeLists.txt, tests/test_smoke.cpp, PROGRESS_LEDGER.md, INTERVIEW_NOTES.md
+- **Verification run:**
+  - Starting baseline `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → 4/4 passed.
+  - After changes, `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → build succeeded; 22/22 passed, including all 19 typed conformance tests, under ASan/UBSan.
+- **Numbers measured:** none
+- **Deviations / decisions:** none
+- **Problems hit:** none
+- **Open issues:** The suite currently instantiates only `BaselineOrderBook`; FastOrderBook is added to the engine list in P3.4 as planned.
+- **Suggested commit message:** `test: add typed order book conformance suite`
+- **Next step:** P2.1 — read its complete spec and cited decisions, then implement `ArenaAllocator`.

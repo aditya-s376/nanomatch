@@ -1,0 +1,76 @@
+# NanoMatch — Interview Notes ("explain it back")
+
+> Filled in by the agent that completes each sub-phase, written **for the owner**, who must be able to explain every line
+> in an interview. Plain language, short. Every section has the same four parts:
+> **What was built** · **Why this way** (with the alternative rejected) · **Trade-offs / limits** · **Likely questions → answers**.
+> Seed questions are listed. Answer them, and add any others you can think of.
+
+---
+
+## P0 — Toolchain
+*What / Why / Trade-offs:* P0.1 identified the machine as Ubuntu 26.04.1 on WSL2, with an Intel Core i5-13420H and 12 logical CPUs. The owner reports g++ 15.2.0, CMake 4.2.3 and Valgrind 3.26.0 installed. `perf` is unavailable, so hardware-counter capability is not established; cachegrind is the planned fallback. P0.2 added CMake presets for Debug+ASan/UBSan, Release, TSan and CI; GoogleTest and Google Benchmark are fetched at configure time. The smoke executable and test confirm the scaffold links and runs before engine work begins. P0.3 adds GitHub Actions on push and pull request, testing the `ci` and `release` presets on Ubuntu 24.04; release CI disables benchmark targets.
+- Q: Why CMake presets and FetchContent instead of system packages?
+- Q: What do ASan, UBSan and TSan each catch? Why can't ASan and TSan run in the same build?
+- Q: Why must benchmarks use Release with `-O3 -march=native`? What does `-march=native` cost you in portability?
+
+## P1 — Types, concept, STL baseline
+*What / Why / Trade-offs:* P1.1 defines integer-tick prices and the common order, trade, result and event types. `OrderBookLike` checks the engine interface at compile time, avoiding virtual dispatch; `apply` centralizes event-to-engine routing. `TradeChecksum` mixes trade fields with 64-bit FNV arithmetic and its known vector is checked by a test. `TradeRecorder` is a test-only vector sink. P1.2 adds the straightforward STL reference: ordered maps find best prices, deques preserve FIFO, and an id-to-(side, price) hash map locates cancels. Cancel then scans its price-level deque; depth queries also sum that deque, making this a correctness-oriented baseline rather than the optimized engine. P1.3 adds 19 typed behavioral checks for the baseline, including price priority, FIFO, partial fills, IOC caps, cancellation, re-adding emptied levels, rejection invariants and clear/reuse. The suite uses a heap-allocated factory so the same tests can later run on the large FastOrderBook.
+- Q: Why integer ticks instead of `double`?
+- Q: What is a C++20 concept, and why use it instead of a virtual base class here?
+- Q: Why is the callback a template parameter instead of `std::function`?
+- Q: Walk me through price-time priority. Who trades first, and at what price?
+- Q: Why is the baseline `std::map<Price, std::deque>`? Big-O of add / cancel / match in the baseline?
+- Q: What's the difference between a limit order and your market (IOC) order?
+
+## P2 — Arena allocator and ArenaArray
+*What / Why / Trade-offs:* _(fill)_
+- Q: What does `malloc` do internally that makes it slow or unpredictable?
+- Q: Explain the alignment math `(off + a - 1) & ~(a - 1)`. Why must `a` be a power of two?
+- Q: Why 64-byte alignment? What is a cache line?
+- Q: What is a page fault, and why does prefaulting the arena matter?
+- Q: You can't free individual objects. How does the engine live with that?
+
+## P3 — FastOrderBook
+*What / Why / Trade-offs:* _(fill)_
+- Q: Draw the memory layout: price array → PriceLevel → ArenaArray → Order. How big is an Order, and why 32 bytes?
+- Q: Why tombstones instead of erase? What is the cost? How does the sliding head fix it?
+- Q: Why both a flat array *and* a linked list? What is each one for?
+- Q: Is insert really O(1)? (Honest answer: an existing level is O(1); a new level scans to its neighbour, O(distance). R2 fixes it with a bitmap.)
+- Q: Why does `cancel` stay O(1)? What happens to the pointer when the level resets?
+- Q: What happens when a level hits 4096 orders?
+- Q: How did you prove the fast engine is correct? (Differential test + oracle + sanitizers.)
+
+## P4 — Data and mmap
+*What / Why / Trade-offs:* _(fill)_
+- Q: What does `mmap` do? `read()` vs `mmap()`: how many copies, which syscalls?
+- Q: What do `MAP_PRIVATE` and `MADV_SEQUENTIAL` do?
+- Q: Why `std::from_chars` instead of `std::stoi` / `atoi`?
+- Q: How does the Python oracle make the tests trustworthy?
+
+## P5 — Benchmarks
+*What / Why / Trade-offs:* _(fill)_
+- Q: Throughput vs latency: why report both? What are p50 and p99, and why do HFT firms care about p99?
+- Q: What does `benchmark::DoNotOptimize` do? What happens without it?
+- Q: How did you measure per-event latency? What is `rdtsc`? What is its overhead, and is it included?
+- Q: What makes your numbers noisy on WSL2, and what did you do about it?
+- Q: Final numbers: baseline vs fast (quote the ledger).
+
+## P6 — Lock-free pipeline
+*What / Why / Trade-offs:* _(fill)_
+- Q: What does "lock-free" mean? Why is SPSC easy compared with MPMC?
+- Q: Explain acquire/release on the head and tail. What breaks with `relaxed` everywhere?
+- Q: What is false sharing, and how does `alignas(64)` prevent it?
+- Q: Why a power-of-two capacity? Why is one slot left empty?
+- Q: How does the pipeline shut down cleanly?
+- Q: Is the matching engine itself lock-free? (Honest answer: it's single-threaded, so there are no locks to avoid. "Lock-free" describes the queues between threads.)
+
+## P7 — Profiling and results
+*What / Why / Trade-offs:* _(fill)_
+- Q: How did you measure cache misses? Simulated (cachegrind) vs hardware counters (perf): what's the difference?
+- Q: What did the call graph show for baseline vs fast?
+- Q: If you had another week, what would you optimise next, and how would you know it helped?
+
+---
+
+## Final resume bullets (drafted in P7.3 from measured numbers only)
+_(fill)_
