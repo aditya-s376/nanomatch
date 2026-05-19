@@ -23,7 +23,7 @@
 - Q: What's the difference between a limit order and your market (IOC) order?
 
 ## P2 — Arena allocator and ArenaArray
-*What / Why / Trade-offs:* _(fill)_
+*What / Why / Trade-offs:* P2.1 adds a 64-byte-aligned, fixed-capacity arena. Its bump pointer rounds each allocation to the requested power-of-two alignment, checks capacity before advancing, and can reset in O(1); capacity is rounded to a multiple of 64 for `aligned_alloc`. Optional prefaulting touches and zeroes the whole arena at construction so later allocations do not fault in untouched pages. `create<T>` uses placement new and only accepts trivially destructible objects because reset and destruction do not run per-object destructors. P2.2 adds a fixed-capacity `ArenaArray`: `size_` tracks the append position while `head_` advances the readable range without moving elements. A full push returns `nullptr`, and pointers to existing slots remain stable until reset. Compared with a resizable vector, the array avoids reallocations and preserves raw pointers, at the cost of a hard capacity limit. Arena storage is reserved up front and cannot be individually reclaimed.
 - Q: What does `malloc` do internally that makes it slow or unpredictable?
 - Q: Explain the alignment math `(off + a - 1) & ~(a - 1)`. Why must `a` be a power of two?
 - Q: Why 64-byte alignment? What is a cache line?

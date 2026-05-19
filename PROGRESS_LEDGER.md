@@ -13,14 +13,14 @@ Status values: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED` (skip
 | Field | Value |
 |---|---|
 | Last updated | 2026-12-03 |
-| Last session | S-008 |
+| Last session | S-010 |
 | Active sub-phase | — |
-| **Next sub-phase** | **P2.1** |
-| Debug build | `build/debug` rebuilt after P1.3 (ASan/UBSan) |
-| Release build | `build/release` configured; P1.3 changes not built in Release |
-| Tests | `ctest --preset debug`: 22/22 passed (19 typed conformance tests) |
+| **Next sub-phase** | **P3.1** |
+| Debug build | `build/debug` rebuilt after P2.2 (ASan/UBSan) |
+| Release build | `build/release` configured; P2.2 not built in Release |
+| Tests | `ctest --preset debug`: 35/35 passed (19 typed conformance tests; 8 arena tests; 5 ArenaArray tests) |
 | Blockers | none; `perf` is unavailable on this WSL2 host, recorded as `none`. |
-| Handoff note | P1.3 is complete. Start P2.1 by reading its full spec, acceptance criteria, gotchas and cited decisions, then implement the arena allocator. |
+| Handoff note | P2.2 is complete: `ArenaAllocator` and `ArenaArray` are implemented and covered under ASan/UBSan. No work is half-done. Run the debug build/test, then read P3.1 and its cited decisions before implementing FastOrderBook structs and level lifecycle. |
 
 ---
 
@@ -34,8 +34,8 @@ Status values: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED` (skip
 | P1.1 | Core types, concept, checksum, replay helper | DONE | S-006 | Debug build passed; smoke, checksum known-vector and replay event tests passed (3/3). |
 | P1.2 | BaselineOrderBook | DONE | S-007 | Debug build succeeded; temporary crossing-buy test confirms a trade executes at the resting ask price (4/4 tests passed). |
 | P1.3 | Conformance test suite | DONE | S-008 | 19 typed tests run on BaselineOrderBook; all 22 debug tests passed under ASan/UBSan. |
-| P2.1 | ArenaAllocator | TODO | | |
-| P2.2 | ArenaArray | TODO | | |
+| P2.1 | ArenaAllocator | DONE | S-009 | Added the aligned bump allocator and 8 focused tests; final debug build and ASan/UBSan suite passed 30/30. |
+| P2.2 | ArenaArray | DONE | S-010 | Added fixed-capacity arena-backed array and 5 focused tests; final debug build and ASan/UBSan suite passed 35/35. |
 | P3.1 | FastOrderBook structs + level lifecycle | TODO | | |
 | P3.2 | submit(): match then rest | TODO | | |
 | P3.3 | cancel(), queries, clear() | TODO | | |
@@ -310,3 +310,39 @@ Copy this template for every session:
 - **Open issues:** The suite currently instantiates only `BaselineOrderBook`; FastOrderBook is added to the engine list in P3.4 as planned.
 - **Suggested commit message:** `test: add typed order book conformance suite`
 - **Next step:** P2.1 — read its complete spec and cited decisions, then implement `ArenaAllocator`.
+
+### S-009 — 2026-12-03 07:12 — Copilot agent
+- **Sub-phases:** P2.1 (DONE)
+- **Did:**
+  - Implemented the 64-byte-aligned arena with rounded capacity, bump allocation, alignment handling, `create`, `allocate_array`, reset, and optional prefaulting.
+  - Added eight focused allocator tests and registered them with the existing test target.
+  - Updated the P2 interview notes and progress ledger.
+- **Files touched:** src/memory/arena_allocator.h, tests/test_arena.cpp, tests/CMakeLists.txt, INTERVIEW_NOTES.md, PROGRESS_LEDGER.md
+- **Verification run:**
+  - Starting baseline `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → build succeeded; 22/22 passed.
+  - Final `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → build succeeded; 30/30 passed under ASan/UBSan.
+  - `git diff --check` → passed.
+- **Numbers measured:** none
+- **Deviations / decisions:** none
+- **Problems hit:** An initial compile caught an extra namespace terminator in the new test file; corrected before final verification.
+- **Open issues:** none for P2.1.
+- **Suggested commit message:** `feat(memory): add arena allocator`
+- **Next step:** P2.2 — read its complete spec and implement `ArenaArray`.
+
+### S-010 — 2026-12-03 07:20 — Copilot agent
+- **Sub-phases:** P2.2 (DONE)
+- **Did:**
+  - Implemented the fixed-capacity `ArenaArray` with 64-byte-aligned arena storage, stable append pointers, sliding head, absolute indexing, and reset/reuse.
+  - Added five tests covering full behavior, pointer stability, head iteration, reset reuse, and cache-line alignment.
+  - Updated the P2 interview notes and progress ledger.
+- **Files touched:** src/memory/arena_array.h, tests/test_arena_array.cpp, tests/CMakeLists.txt, INTERVIEW_NOTES.md, PROGRESS_LEDGER.md
+- **Verification run:**
+  - Starting baseline `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → build succeeded; 30/30 passed under ASan/UBSan.
+  - Final `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → build succeeded; 35/35 passed under ASan/UBSan.
+  - `git diff --check` → passed.
+- **Numbers measured:** none
+- **Deviations / decisions:** none
+- **Problems hit:** none
+- **Open issues:** none for P2.2.
+- **Suggested commit message:** `feat(memory): add arena-backed fixed array`
+- **Next step:** P3.1 — read its complete spec and cited decisions, then implement FastOrderBook structs and level lifecycle.
