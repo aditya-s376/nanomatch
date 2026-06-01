@@ -13,14 +13,14 @@ Status values: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED` (skip
 | Field | Value |
 |---|---|
 | Last updated | 2026-12-03 |
-| Last session | S-010 |
-| Active sub-phase | — |
-| **Next sub-phase** | **P3.1** |
-| Debug build | `build/debug` rebuilt after P2.2 (ASan/UBSan) |
-| Release build | `build/release` configured; P2.2 not built in Release |
-| Tests | `ctest --preset debug`: 35/35 passed (19 typed conformance tests; 8 arena tests; 5 ArenaArray tests) |
+| Last session | S-014 |
+| Active sub-phase | none |
+| **Next sub-phase** | **P4.1** |
+| Debug build | `build/debug` rebuilt after P3.4 (ASan/UBSan) |
+| Release build | `build/release` rebuilt and tested after P3.4 |
+| Tests | `ctest --preset debug`: 70/70 passed; `ctest --preset release`: 70/70 passed. Includes 19 typed tests on each engine, fast-only edge cases, and 20×20,000-operation differential tests. |
 | Blockers | none; `perf` is unavailable on this WSL2 host, recorded as `none`. |
-| Handoff note | P2.2 is complete: `ArenaAllocator` and `ArenaArray` are implemented and covered under ASan/UBSan. No work is half-done. Run the debug build/test, then read P3.1 and its cited decisions before implementing FastOrderBook structs and level lifecycle. |
+| Handoff note | P3.4 is complete; no P3 work is half-done. Start P4.1 by running `python3 scripts/gen_orders.py --events 10000 --seed 7 --out tests/data/orders_10k.csv`; verify it reports checksum `0x4d44027129025789` and 3809 trades before implementing the oracle test. |
 
 ---
 
@@ -36,10 +36,10 @@ Status values: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED` (skip
 | P1.3 | Conformance test suite | DONE | S-008 | 19 typed tests run on BaselineOrderBook; all 22 debug tests passed under ASan/UBSan. |
 | P2.1 | ArenaAllocator | DONE | S-009 | Added the aligned bump allocator and 8 focused tests; final debug build and ASan/UBSan suite passed 30/30. |
 | P2.2 | ArenaArray | DONE | S-010 | Added fixed-capacity arena-backed array and 5 focused tests; final debug build and ASan/UBSan suite passed 35/35. |
-| P3.1 | FastOrderBook structs + level lifecycle | TODO | | |
-| P3.2 | submit(): match then rest | TODO | | |
-| P3.3 | cancel(), queries, clear() | TODO | | |
-| P3.4 | Conformance + fast-only + differential tests ★ | TODO | | |
+| P3.1 | FastOrderBook structs + level lifecycle | DONE | S-011 | Added structs, arena-backed level/pointer storage, sorted active-level lifecycle, and 2 focused tests; final debug build and ASan/UBSan suite passed 37/37. |
+| P3.2 | submit(): match then rest | DONE | S-012 | Implemented submit validation, matching, FIFO fills, tombstone/head updates, limit resting and LevelFull rejection; final debug build and ASan/UBSan suite passed 44/44. |
+| P3.3 | cancel(), queries, clear() | DONE | S-013 | Implemented indexed cancellation, cached queries, and arena reset/reinitialization; final debug build and ASan/UBSan suite passed 47/47. |
+| P3.4 | Conformance + fast-only + differential tests ★ | DONE | S-014 | FastOrderBook now runs all 19 typed tests; added four fast-only tests and 20 seeds × 20,000 randomized differential operations. Debug ASan/UBSan and Release suites both passed 70/70. |
 | P4.1 | Dataset fixtures + oracle test ★ | TODO | | |
 | P4.2 | MappedFile + CsvEventParser | TODO | | |
 | P5.1 | Google Benchmark microbenchmarks | TODO | | |
@@ -346,3 +346,80 @@ Copy this template for every session:
 - **Open issues:** none for P2.2.
 - **Suggested commit message:** `feat(memory): add arena-backed fixed array`
 - **Next step:** P3.1 — read its complete spec and cited decisions, then implement FastOrderBook structs and level lifecycle.
+
+### S-011 — 2026-12-03 07:29 — Copilot agent
+- **Sub-phases:** P3.1 (DONE)
+- **Did:**
+  - Added the 32-byte `Order`, cache-line-aligned `PriceLevel`, and `FastOrderBook` structure/configuration.
+  - Implemented arena-backed, explicitly nulled bid/ask level arrays; lazy level creation; sorted intrusive-list linking; and reset-on-empty unlinking.
+  - Added private-access tests for sorted insertion on both sides, unlinking, and level reuse; registered the implementation and tests.
+  - Updated the P3 interview notes and progress ledger.
+- **Files touched:** src/core/order.h, src/core/price_level.h, src/core/fast_order_book.h, src/core/fast_order_book.cpp, src/CMakeLists.txt, tests/test_fast_order_book.cpp, tests/CMakeLists.txt, INTERVIEW_NOTES.md, PROGRESS_LEDGER.md
+- **Verification run:**
+  - Starting baseline `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → build succeeded; 35/35 passed under ASan/UBSan.
+  - Final `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → build succeeded; 37/37 passed under ASan/UBSan.
+  - `git diff --check` → passed.
+- **Numbers measured:** none
+- **Deviations / decisions:** none
+- **Problems hit:** none
+- **Open issues:** P3.2 `submit` is declared but not implemented; `cancel`, `clear`, and book queries remain for their planned later sub-phases.
+- **Suggested commit message:** `feat(core): add FastOrderBook level lifecycle`
+- **Next step:** P3.2 — read its complete spec and implement `submit()` matching and resting behavior.
+
+### S-012 — 2026-12-03 07:36 — Copilot agent
+- **Sub-phases:** P3.2 (DONE)
+- **Did:**
+  - Implemented `FastOrderBook::submit` validation in the specified order and crossing matching for buys and sells.
+  - Added FIFO maker-price trades, tombstone skipping, sliding-head advancement, counters/index updates, limit remainders, and market IOC discard.
+  - Added ad-hoc tests for both sides, price priority, resting, caps, validation order, tombstones, and full-level rejection.
+  - Updated the P3 interview notes and progress ledger.
+- **Files touched:** src/core/fast_order_book.h, tests/test_fast_order_book.cpp, INTERVIEW_NOTES.md, PROGRESS_LEDGER.md
+- **Verification run:**
+  - Starting baseline `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → build succeeded; 37/37 passed under ASan/UBSan.
+  - Final `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → build succeeded; 44/44 passed under ASan/UBSan.
+  - `git diff --check` → passed.
+- **Numbers measured:** none
+- **Deviations / decisions:** none
+- **Problems hit:** none
+- **Open issues:** P3.3 `cancel`, `clear`, and book queries are declared but not yet defined.
+- **Suggested commit message:** `feat(core): add FastOrderBook matching and resting`
+- **Next step:** P3.3 — read its complete spec and implement cancellation, queries, and clear.
+
+### S-013 — 2026-12-03 07:41 — Copilot agent
+- **Sub-phases:** P3.3 (DONE)
+- **Did:**
+  - Implemented O(1)-average cancellation via the order index, tombstone marking, cached depth/order updates, and unlink-on-empty.
+  - Implemented best-price, depth, order-count, and level-count queries.
+  - Implemented `clear()` with arena reset, pointer-array reallocation/nulling, and state reset.
+  - Added tests for partial-fill cancellation, missing/repeated ids, queries, clear, and id reuse; updated P3 interview notes.
+- **Files touched:** src/core/fast_order_book.cpp, tests/test_fast_order_book.cpp, INTERVIEW_NOTES.md, PROGRESS_LEDGER.md
+- **Verification run:**
+  - Starting baseline `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → build succeeded; 44/44 passed under ASan/UBSan.
+  - Final `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → build succeeded; 47/47 passed under ASan/UBSan.
+  - `git diff --check` → passed.
+- **Numbers measured:** none; planned comparisons are in Phase 5 after P4.2.
+- **Deviations / decisions:** none
+- **Problems hit:** none
+- **Open issues:** none for P3.3.
+- **Suggested commit message:** `feat(core): add FastOrderBook cancellation and queries`
+- **Next step:** P3.4 — read the full spec, add FastOrderBook to typed conformance, then add fast-only and differential tests.
+
+### S-014 — 2026-12-03 07:47 — Copilot agent
+- **Sub-phases:** P3.4 (DONE)
+- **Did:**
+  - Added FastOrderBook to the typed conformance suite with the planned 64 MiB arena configuration.
+  - Added focused checks for reset-on-empty, 4096-slot capacity, tombstone/FIFO behavior, and sorted active prices after randomized adds/cancels.
+  - Added deterministic differential testing: 20 seeds × 20,000 operations, checking results, trades, book counts and best quotes after every operation, plus depth at every test price every 1,000 operations.
+  - Updated the P3 interview notes and progress ledger.
+- **Files touched:** tests/test_conformance.cpp, tests/test_fast_order_book.cpp, tests/test_fast_book.cpp, tests/test_differential.cpp, tests/CMakeLists.txt, INTERVIEW_NOTES.md, PROGRESS_LEDGER.md
+- **Verification run:**
+  - Starting baseline `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → 47/47 passed under ASan/UBSan.
+  - Final `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → 70/70 passed under ASan/UBSan.
+  - `cmake --preset release && cmake --build --preset release -j && ctest --preset release` → 70/70 passed.
+  - `git diff --check` → passed.
+- **Numbers measured:** none; benchmarks remain scheduled for Phase 5.
+- **Deviations / decisions:** none.
+- **Problems hit:** none.
+- **Open issues:** none for P3.4.
+- **Suggested commit message:** `test: validate FastOrderBook against baseline`
+- **Next step:** P4.1 — generate the 10k fixture, verify its expected checksum/trade count, then build the oracle test.

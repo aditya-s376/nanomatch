@@ -31,7 +31,7 @@
 - Q: You can't free individual objects. How does the engine live with that?
 
 ## P3 — FastOrderBook
-*What / Why / Trade-offs:* _(fill)_
+*What / Why / Trade-offs:* P3.1 defines a 32-byte `Order` and a cache-line-aligned `PriceLevel` that owns its fixed `ArenaArray`. `FastOrderBook` allocates separate flat price-pointer arrays for bids and asks from the arena and explicitly initializes every slot to null. The first use of a (side, price) allocates its `PriceLevel` and order slots; the level object stays in the price array permanently, while an empty level is unlinked and its order array reset for reuse. Active levels form an intrusive list from best to worse, so traversal skips empty prices. Linking a newly used level scans the flat array toward the nearest better active level; it is not O(1), as D-6 notes. P3.2 implements `submit`: validate quantity, price and duplicate id; walk crossing active levels in price priority and orders in FIFO order; emit trades at the maker price; mark filled orders inactive and advance the sliding head; then rest any limit remainder in its own level. Market remainders are discarded. P3.3 adds O(1)-average cancellation through the id-to-`Order*` index, updates depth/order counters and unlinks emptied levels. Best-price and depth queries use the level heads and cached quantities; `clear()` resets the arena and reinitializes the pointer arrays for reuse. P3.4 runs all 19 shared behavioral tests against both engines and adds fast-only edge cases. A seeded differential test executes 20 independent 20,000-operation streams, comparing each operation's result, emitted trades and book state; it also checks every price's depth every 1,000 operations. Trade events are checked incrementally after each operation (the already-verified prefix plus the new suffix), preserving whole-history equivalence without rescanning all previous trades on every iteration.
 - Q: Draw the memory layout: price array → PriceLevel → ArenaArray → Order. How big is an Order, and why 32 bytes?
 - Q: Why tombstones instead of erase? What is the cost? How does the sliding head fix it?
 - Q: Why both a flat array *and* a linked list? What is each one for?
@@ -39,6 +39,7 @@
 - Q: Why does `cancel` stay O(1)? What happens to the pointer when the level resets?
 - Q: What happens when a level hits 4096 orders?
 - Q: How did you prove the fast engine is correct? (Differential test + oracle + sanitizers.)
+- Q: Why compare only newly emitted trades during each differential step? (The previously checked prefix remains equal; checking each new suffix and the vector lengths inductively guarantees the full histories remain identical.)
 
 ## P4 — Data and mmap
 *What / Why / Trade-offs:* _(fill)_
