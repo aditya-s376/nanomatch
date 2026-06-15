@@ -42,7 +42,7 @@
 - Q: Why compare only newly emitted trades during each differential step? (The previously checked prefix remains equal; checking each new suffix and the vector lengths inductively guarantees the full histories remain identical.)
 
 ## P4 — Data and mmap
-*What / Why / Trade-offs:* _(fill)_
+*What / Why / Trade-offs:* P4.1 adds a deterministic 10k event fixture from the supplied Python generator and replays it through both order books. The independent Python matcher's expected trade count, traded quantity, word-wise FNV checksum, best quotes, live orders, levels and depth totals provide an end-to-end correctness check beyond comparing the two C++ engines. P4.2 maps CSV files read-only with RAII and parses each line as `string_view` fields using `from_chars`, avoiding per-field copies. `load_events` owns the resulting vector while the oracle test now exercises the mmap path; malformed records report their line number.
 - Q: What does `mmap` do? `read()` vs `mmap()`: how many copies, which syscalls?
 - Q: What do `MAP_PRIVATE` and `MADV_SEQUENTIAL` do?
 - Q: Why `std::from_chars` instead of `std::stoi` / `atoi`?

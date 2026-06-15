@@ -13,14 +13,14 @@ Status values: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED` (skip
 | Field | Value |
 |---|---|
 | Last updated | 2026-12-03 |
-| Last session | S-014 |
+| Last session | S-016 |
 | Active sub-phase | none |
-| **Next sub-phase** | **P4.1** |
-| Debug build | `build/debug` rebuilt after P3.4 (ASan/UBSan) |
-| Release build | `build/release` rebuilt and tested after P3.4 |
-| Tests | `ctest --preset debug`: 70/70 passed; `ctest --preset release`: 70/70 passed. Includes 19 typed tests on each engine, fast-only edge cases, and 20×20,000-operation differential tests. |
-| Blockers | none; `perf` is unavailable on this WSL2 host, recorded as `none`. |
-| Handoff note | P3.4 is complete; no P3 work is half-done. Start P4.1 by running `python3 scripts/gen_orders.py --events 10000 --seed 7 --out tests/data/orders_10k.csv`; verify it reports checksum `0x4d44027129025789` and 3809 trades before implementing the oracle test. |
+| **Next sub-phase** | **P5.1** |
+| Debug build | `build/debug` rebuilt and tested after P4.2 (ASan/UBSan) |
+| Release build | `build/release` rebuilt and tested after P4.2 |
+| Tests | `ctest --preset debug`: 80/80 passed; `ctest --preset release`: 80/80 passed. Includes typed conformance and mmap-backed oracle tests on both engines, I/O/parser cases, fast-only edge cases, and 20×20,000-operation differential tests. |
+| Blockers | none; `perf` is unavailable on this WSL2 host. |
+| Handoff note | P4.2 is complete; no work is half-done. Run `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` first, then read the P5.1 spec and implement the Google Benchmark microbenchmarks. |
 
 ---
 
@@ -40,8 +40,8 @@ Status values: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED` (skip
 | P3.2 | submit(): match then rest | DONE | S-012 | Implemented submit validation, matching, FIFO fills, tombstone/head updates, limit resting and LevelFull rejection; final debug build and ASan/UBSan suite passed 44/44. |
 | P3.3 | cancel(), queries, clear() | DONE | S-013 | Implemented indexed cancellation, cached queries, and arena reset/reinitialization; final debug build and ASan/UBSan suite passed 47/47. |
 | P3.4 | Conformance + fast-only + differential tests ★ | DONE | S-014 | FastOrderBook now runs all 19 typed tests; added four fast-only tests and 20 seeds × 20,000 randomized differential operations. Debug ASan/UBSan and Release suites both passed 70/70. |
-| P4.1 | Dataset fixtures + oracle test ★ | TODO | | |
-| P4.2 | MappedFile + CsvEventParser | TODO | | |
+| P4.1 | Dataset fixtures + oracle test ★ | DONE | S-015 | Added generated 10k fixture + expected JSON and typed oracle coverage for both engines. Fixture reports checksum `0x4d44027129025789`, 3,809 trades; debug and release suites pass 72/72. Generated 1m/10m datasets are gitignored. |
+| P4.2 | MappedFile + CsvEventParser | DONE | S-016 | Added move-only RAII mmap reader, zero-copy string_view CSV parser, newline-count-reserved `load_events`, I/O/parser tests, and switched oracle replay to mmap. Debug and release suites both pass 80/80. |
 | P5.1 | Google Benchmark microbenchmarks | TODO | | |
 | P5.2 | Throughput + latency harness | TODO | | |
 | P5.3 | Run script + recorded results | TODO | | |
@@ -423,3 +423,45 @@ Copy this template for every session:
 - **Open issues:** none for P3.4.
 - **Suggested commit message:** `test: validate FastOrderBook against baseline`
 - **Next step:** P4.1 — generate the 10k fixture, verify its expected checksum/trade count, then build the oracle test.
+
+### S-015 — 2026-12-03 08:15 — Copilot agent
+- **Sub-phases:** P4.1 (DONE)
+- **Did:**
+  - Generated and verified the 10k CSV fixture and expected JSON using the provided Python generator.
+  - Added typed oracle replay coverage for BaselineOrderBook and FastOrderBook, comparing trade count, traded quantity, checksum, final best quotes, live orders, levels, and depth totals.
+  - Generated the required 1m and 10m datasets under the ignored `data/` directory.
+  - Updated the P4 interview notes and progress ledger.
+- **Files touched:** tests/data/orders_10k.csv, tests/data/orders_10k.csv.expected.json, tests/test_oracle.cpp, tests/CMakeLists.txt, INTERVIEW_NOTES.md, PROGRESS_LEDGER.md
+- **Verification run:**
+  - Starting baseline `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → 70/70 passed under ASan/UBSan.
+  - `python3 scripts/gen_orders.py --events 10000 --seed 7 --out tests/data/orders_10k.csv` → checksum `0x4d44027129025789`, 3,809 trades.
+  - `mkdir -p data && python3 scripts/gen_orders.py --events 1000000 --seed 42 --out data/orders_1m.csv && python3 scripts/gen_orders.py --events 10000000 --seed 1 --out data/orders_10m.csv` → both datasets generated; files are gitignored.
+  - Final `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → 72/72 passed; both oracle engine cases passed under ASan/UBSan.
+  - `cmake --preset release && cmake --build --preset release -j && ctest --preset release` → 72/72 passed; both oracle engine cases passed.
+  - `git diff --check` → passed.
+- **Numbers measured:** none; generated dataset oracle stats are not benchmark measurements.
+- **Deviations / decisions:** none.
+- **Problems hit:** Initial fixture generation failed because `tests/data/` did not exist; created the directory and reran the verified generator successfully.
+- **Open issues:** none for P4.1.
+- **Suggested commit message:** `test(data): add generated fixture oracle coverage`
+- **Next step:** P4.2 — run the debug baseline, then implement `MappedFile` and `CsvEventParser` and switch the oracle test to `load_events`.
+
+### S-016 — 2026-12-03 08:23 — Copilot agent
+- **Sub-phases:** P4.2 (DONE)
+- **Did:**
+  - Added move-only `MappedFile` RAII over `open`/`fstat`/`mmap`, read-only private mappings, sequential advice, empty-file handling, and explicit system-error reporting.
+  - Added a zero-copy `CsvEventParser` over `string_view`, using `from_chars` for all three event types, CRLF/no-final-newline support, and line-numbered malformed-row errors.
+  - Added `load_events` with newline-count reservation; switched the typed oracle test to replay through this mapped-file path.
+  - Added I/O tests for exact/empty/missing/moved mappings, parser formats and failures, and the 10k fixture; updated P4 interview notes.
+- **Files touched:** src/io/mapped_file.h, src/io/mapped_file.cpp, src/io/csv_event_parser.h, src/io/csv_event_parser.cpp, src/CMakeLists.txt, tests/test_io.cpp, tests/test_oracle.cpp, tests/CMakeLists.txt, INTERVIEW_NOTES.md, PROGRESS_LEDGER.md
+- **Verification run:**
+  - Starting baseline `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → 72/72 passed.
+  - Final `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → 80/80 passed under ASan/UBSan, including the mmap-backed oracle for both engines.
+  - `cmake --preset release && cmake --build --preset release -j && ctest --preset release` → 80/80 passed, including the mmap-backed oracle for both engines.
+  - `git diff --check` → passed.
+- **Numbers measured:** none.
+- **Deviations / decisions:** none.
+- **Problems hit:** Initial compile failed because `uintmax_t` was not declared; added `<cstdint>` and used `std::uintmax_t`, after which builds and tests passed.
+- **Open issues:** none for P4.2.
+- **Suggested commit message:** `feat(io): add mmap CSV event loading`
+- **Next step:** P5.1 — run the debug baseline, read the full benchmark spec, then add Google Benchmark microbenchmarks.
