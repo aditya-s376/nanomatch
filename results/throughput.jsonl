@@ -1,0 +1,4 @@
+{"dataset":"orders_1m.csv","events":1000000,"engine":"baseline","median_eps":7900702.32977,"p50_ns":209.874013527,"p99_ns":1017.19959841,"timestamp":"2026-12-03T09:20:10Z","cpu_model":"13th Gen Intel(R) Core(TM) i5-13420H"}
+{"dataset":"orders_1m.csv","events":1000000,"engine":"fast","median_eps":14438701.6113,"p50_ns":37.5322140979,"p99_ns":316.342947397,"timestamp":"2026-12-03T09:20:10Z","cpu_model":"13th Gen Intel(R) Core(TM) i5-13420H"}
+{"dataset":"orders_10m.csv","events":10000000,"engine":"baseline","median_eps":8591845.5483,"p50_ns":104.169431714,"p99_ns":595.910425542,"timestamp":"2026-12-03T09:20:29Z","cpu_model":"13th Gen Intel(R) Core(TM) i5-13420H"}
+{"dataset":"orders_10m.csv","events":10000000,"engine":"fast","median_eps":15953550.2048,"p50_ns":44.4251988193,"p99_ns":398.294885966,"timestamp":"2026-12-03T09:20:29Z","cpu_model":"13th Gen Intel(R) Core(TM) i5-13420H"}
