@@ -13,14 +13,14 @@ Status values: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED` (skip
 | Field | Value |
 |---|---|
 | Last updated | 2026-12-03 |
-| Last session | S-019 |
+| Last session | S-022 |
 | Active sub-phase | none |
-| **Next sub-phase** | **P6.1** |
-| Debug build | `build/debug` configured, built, and tested after P5.3 changes (ASan/UBSan) |
-| Release build | `build/release` configured, built, and tested after P5.3 changes |
-| Tests | `ctest --preset debug`: 80/80 passed after P5.3 changes; `ctest --preset release`: 80/80 passed after P5.3 changes. Includes typed conformance, mmap-backed oracle, I/O/parser cases, fast-only edge cases, and differential tests. |
+| **Next sub-phase** | **P7.1** |
+| Debug build | `build/debug` configured, built, and tested after P6.3 (ASan/UBSan) |
+| Release build | `build/release` configured and built after P6.3; both 10M CLI modes completed |
+| Tests | `ctest --preset debug`: 87/87 passed; `ctest --preset tsan`: 87/87 passed with no reported data races. Both pipeline engines match the 10k fixture oracle. |
 | Blockers | none; `perf` is unavailable on this WSL2 host. |
-| Handoff note | P5.3 is complete; `scripts/run_benchmarks.sh` and measured result files are present. No work is half-done. Run the debug baseline, then begin P6.1 by implementing the SPSC ring buffer and its TSan tests. |
+| Handoff note | P6.1–P6.3 are complete: SPSC queue, Release benchmark, three-thread pipeline, and CLI are implemented and tested. No work is half-done. Run the Debug baseline, then begin P7.1 cache profiling with cachegrind because `perf` is unavailable. |
 
 ---
 
@@ -45,9 +45,9 @@ Status values: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED` (skip
 | P5.1 | Google Benchmark microbenchmarks | DONE | S-017 | Release acceptance command ran all four benchmarks for both engines with non-zero results; Release tests passed 80/80. |
 | P5.2 | Throughput + latency harness | DONE | S-018 | Both engines passed expected-checksum validation on 1M and 10M datasets; throughput and latency tables printed; Debug and Release suites passed 80/80. |
 | P5.3 | Run script + recorded results | DONE | S-019 | Script ran successfully; 10-repetition micro medians and 1M/10M throughput + latency results are recorded in §4a–§4c. |
-| P6.1 | SPSC ring buffer (+ TSan) | TODO | | |
-| P6.2 | Ring buffer benchmark | TODO | | |
-| P6.3 | Three-thread pipeline + CLI | TODO | | |
+| P6.1 | SPSC ring buffer (+ TSan) | DONE | S-020 | Added the power-of-two SPSC ring, thread utilities, FIFO/full/empty/wraparound tests, and a 10M-value concurrent transfer test; Debug and TSan suites passed 84/84, with no TSan reports. |
+| P6.2 | Ring buffer benchmark | DONE | S-021 | Release `bench_ring_buffer` ran for five repetitions. Median: 12.9576M events/s threaded; 125.462M events/s same-thread; results and conditions in §4d. |
+| P6.3 | Three-thread pipeline + CLI | DONE | S-022 | Reader/engine/consumer pipeline and single/pipeline CLI modes implemented. Both 10M Release modes matched checksum `0x5424ac7363cb1a31`; Debug and TSan suites passed 87/87. |
 | P7.1 | Cache profiling | TODO | | |
 | P7.2 | README | TODO | | |
 | P7.3 | Interview notes + resume check | TODO | | |
@@ -121,6 +121,10 @@ Conditions column: power state, Windows power mode, repetitions, anything unusua
 ### 4d. Concurrency
 | Date | Session | Benchmark | Result | Conditions |
 |---|---|---|---|---|
+| 2026-12-03 | S-021 | BM_SPSC_Throughput | 12.9576M events/s | Release; median of 5; min-time 0.2s; real-time; 1M OrderEvents/iteration; 64K ring; WSL2, CPU frequency unpinned; throughput CV 5.12% |
+| 2026-12-03 | S-021 | BM_SPSC_SameThread | 125.462M events/s | Release; median of 5; min-time 0.2s; real-time; 1M OrderEvents/iteration; 64K ring; WSL2, CPU frequency unpinned; throughput CV 16.27% |
+| 2026-12-03 | S-022 | CLI single (fast, 10M) | load/parse 1366.553 ms; replay 452.026 ms; replay 22,122,608.149 events/s | Release; WSL2; no thread pinning; checksum OK `0x5424ac7363cb1a31` |
+| 2026-12-03 | S-022 | CLI pipeline (fast, 10M) | 1546.280 ms; 6,467,133.845 events/s | Release; WSL2; no thread pinning; timer from first event push to trade sentinel (excludes initial mmap); checksum OK `0x5424ac7363cb1a31` |
 
 ### 4e. Cache profile
 | Date | Session | Tool (perf / cachegrind) | Dataset | Engine | D1 miss rate | LL miss rate | Notes |
@@ -556,3 +560,64 @@ Copy this template for every session:
 - **Open issues:** none for P5.3.
 - **Suggested commit message:** `chore(bench): automate benchmark runs and record results`
 - **Next step:** P6.1 — run the debug baseline, then implement the SPSC ring buffer and its TSan tests.
+
+### S-020 — 2026-12-03 09:50 — Copilot agent
+- **Sub-phases:** P6.1 (DONE)
+- **Did:**
+  - Added a power-of-two `SPSCRingBuffer<T, Capacity>` with one empty slot, mask indexing, cache-line-separated cursors, and acquire/release publication.
+  - Added `cpu_relax()` and `pin_thread()` helpers; affinity failures return false.
+  - Added tests for FIFO order, empty/full behavior, wraparound, and a two-thread transfer of 10 million sequential values.
+  - Added the `tsan` preset to the CI matrix and documented the P6.1 design in interview notes.
+- **Files touched:** src/concurrency/spsc_ring_buffer.h, src/concurrency/thread_utils.h, tests/test_spsc.cpp, tests/CMakeLists.txt, .github/workflows/ci.yml, INTERVIEW_NOTES.md, PROGRESS_LEDGER.md
+- **Verification run:**
+  - Starting baseline `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → 80/80 passed.
+  - Final `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → 84/84 passed under ASan/UBSan.
+  - `cmake --preset tsan && cmake --build --preset tsan -j && ctest --preset tsan` → 84/84 passed; no data races reported.
+  - `git diff --check` → passed.
+- **Numbers measured:** none.
+- **Deviations / decisions:** none; followed D-17.
+- **Problems hit:** None.
+- **Open issues:** none for P6.1.
+- **Suggested commit message:** `feat(concurrency): add tested SPSC ring buffer`
+- **Next step:** P6.2 — run the Debug baseline, then add and benchmark the SPSC throughput workload in Release.
+
+### S-021 — 2026-12-03 09:56 — Copilot agent
+- **Sub-phases:** P6.2 (DONE)
+- **Did:**
+  - Added `bench_ring_buffer` with a two-thread 1M-`OrderEvent`/iteration throughput benchmark and a same-thread push/pop comparison.
+  - Heap-allocated the 64K-slot ring, used `cpu_relax()` while full/empty, verified the consumed ID sum, and enabled real-time timing so consumer work is included.
+  - Recorded both median throughput results and run conditions in §4d.
+- **Files touched:** benchmarks/bench_ring_buffer.cpp, benchmarks/CMakeLists.txt, src/concurrency/spsc_ring_buffer.h, INTERVIEW_NOTES.md, PROGRESS_LEDGER.md
+- **Verification run:**
+  - Starting baseline `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → 84/84 passed.
+  - `cmake --preset release && cmake --build --preset release -j` → succeeded.
+  - `./build/release/benchmarks/bench_ring_buffer --benchmark_min_time=0.2s --benchmark_repetitions=5 --benchmark_report_aggregates_only=true` → both benchmarks completed; median results recorded in §4d.
+- **Numbers measured:** threaded 12.9576M events/s; same-thread 125.462M events/s (Release, WSL2, CPU frequency unpinned).
+- **Deviations / decisions:** none; followed D-17.
+- **Problems hit:** Initial Release build warned that the uninitialized backing array might be read; value-initialized the slots, rebuilt without the warning, and reran the benchmark for the recorded results.
+- **Open issues:** none for P6.2.
+- **Suggested commit message:** `perf(concurrency): benchmark SPSC ring throughput`
+- **Next step:** P6.3 — run the Debug baseline, then implement the CSV reader, engine, and trade consumer pipeline with CLI and checksum validation.
+
+### S-022 — 2026-12-03 10:07 — Copilot agent
+- **Sub-phases:** P6.3 (DONE)
+- **Did:**
+  - Added `run_pipeline` with a reader thread (mmap + CSV parser), single-threaded engine, and checksum consumer connected by the planned SPSC rings.
+  - Added End-event and zero-quantity trade sentinels, cooperative stop/error propagation, optional one-CPU-per-thread pinning, and elapsed/events-per-second statistics.
+  - Replaced the version-only executable with `--input`, `--engine`, `--mode`, and optional `--pin` CLI handling. Single mode times load/parse and replay separately; both modes check an adjacent expected JSON checksum when present.
+  - Added fixture oracle tests for both engines and a reader-failure propagation test; expanded P6 interview notes.
+  - Recorded the 10M Release CLI measurements in §4d.
+- **Files touched:** src/pipeline/pipeline.h, src/pipeline/pipeline.cpp, src/main.cpp, src/CMakeLists.txt, tests/test_pipeline.cpp, tests/CMakeLists.txt, INTERVIEW_NOTES.md, PROGRESS_LEDGER.md
+- **Verification run:**
+  - Starting baseline `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → 84/84 passed.
+  - Final `cmake --preset debug && cmake --build --preset debug -j && ctest --preset debug` → 87/87 passed under ASan/UBSan.
+  - `cmake --preset tsan && cmake --build --preset tsan -j && ctest --preset tsan` → 87/87 passed; no data races reported.
+  - `cmake --preset release && cmake --build --preset release -j` plus the 10M `--mode single` and `--mode pipeline` commands → both reported checksum OK.
+  - Temporary mismatched-expected-checksum CLI smoke → printed FAIL and exited 1.
+  - `git diff --check` → passed.
+- **Numbers measured:** see §4d (Release, WSL2, no thread pinning; the single and pipeline timing windows differ).
+- **Deviations / decisions:** none; followed D-18.
+- **Problems hit:** None.
+- **Open issues:** none for P6.3.
+- **Suggested commit message:** `feat(pipeline): add threaded replay CLI`
+- **Next step:** P7.1 — run the Debug baseline, then profile both engines with cachegrind because `perf` is unavailable on this host.
